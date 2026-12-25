@@ -1,0 +1,97 @@
+{
+  "total_files": 18,
+  "code_files": 8,
+  "results_files": 10,
+  "files": [
+    {
+      "path": "code/01_expand_primary_data.py",
+      "bytes": 13679,
+      "sha256": "fa1ae353f9f4fabac3b69b4a01357ecfaea1d90e30df00f317da65f449ce6b7d"
+    },
+    {
+      "path": "code/02_fetch_pubmed_ide_corpus.py",
+      "bytes": 10493,
+      "sha256": "f68502511230a73a5c8cabe8fc57bd8c64276c57910a57c084b1c64baf03a7a4"
+    },
+    {
+      "path": "code/02b_fetch_targeted_pivotal_pmids.py",
+      "bytes": 8754,
+      "sha256": "67962995177c7080800a7d3158f5da2b267940a2e3153f5e644c7b977fe07cf4"
+    },
+    {
+      "path": "code/02c_fetch_pivotal_pubs_fixed.py",
+      "bytes": 7366,
+      "sha256": "4acf0e1c72ca1b94fefba019015cacae6477d88f4224f735ace8a64de4527c9f"
+    },
+    {
+      "path": "code/03_master_analysis.py",
+      "bytes": 124996,
+      "sha256": "d30784bb9c0c1f4b4d20e02334d40d77e07c8b6ffb0e7b477e1178d27639e467"
+    },
+    {
+      "path": "code/04_r_crosscheck.R",
+      "bytes": 21731,
+      "sha256": "802c4f9920f333c67021be6a979cfc9edced4940fd7b5763f0948cc498fecc02"
+    },
+    {
+      "path": "code/05_generate_figures.py",
+      "bytes": 61878,
+      "sha256": "71ae423a7e94e9024dc8603d7073e9c4225126c232d00d41c134110982f76b17"
+    },
+    {
+      "path": "code/tnr_nogrid_mpl.py",
+      "bytes": 2109,
+      "sha256": "f793e6a81c4f96b9caf95abe894611d5ed47619a53161271663689e6f0b0cca2"
+    },
+    {
+      "path": "results/frozen_ide_23_cohorts.csv",
+      "bytes": 8318,
+      "sha256": "d80565a9e6338d3953994344a1412aa5f3724f86d11bde0ed5985422fe16e985"
+    },
+    {
+      "path": "results/frozen_maude_mjo_6257.csv",
+      "bytes": 1035638,
+      "sha256": "dfc8dc80538d8593b4b0bdbbf77e1a7d381b8121515325a93e08b9ab7a858f79"
+    },
+    {
+      "path": "results/frozen_milestone_intervals_adjacent.csv",
+      "bytes": 3830,
+      "sha256": "9fbea3dd4a0c84b51c4c1ef137ab00d0c5c160f8787e46260ccf387f77611808"
+    },
+    {
+      "path": "results/frozen_milestone_intervals_adjacent_nonrandomized.csv",
+      "bytes": 1199,
+      "sha256": "8c3c3b6a9fb13c179e420605ed8af67067c2ac000323bc94d37436d0d760fc36"
+    },
+    {
+      "path": "results/frozen_milestone_intervals_external_sens.csv",
+      "bytes": 760,
+      "sha256": "980cdabba6c2bbe124b84ae454f6396ac89ed5d8915148e84766b7768cd51281"
+    },
+    {
+      "path": "results/frozen_milestone_intervals_index.csv",
+      "bytes": 5049,
+      "sha256": "71f5467527e9d136812d8a0c50d5575efe82c958190ce174bc4567d63e731b76"
+    },
+    {
+      "path": "results/frozen_recalls_15.csv",
+      "bytes": 3425,
+      "sha256": "7fe9f33f195dd53f01403241e5331f0c4c9d04647c01602010bf0280142264fe"
+    },
+    {
+      "path": "results/frozen_ssed_journal_pairs.csv",
+      "bytes": 7320,
+      "sha256": "495282e392c75c246101d47cc7b819989669ded77a343094c0872707be8056a3"
+    },
+    {
+      "path": "results/master_results.json",
+      "bytes": 138449,
+      "sha256": "18587468f07cdb3ca7b87f60bde2b4d441a62c3121c0f32d4553fa490fc2a08b"
+    },
+    {
+      "path": "results/r_crosscheck_results.json",
+      "bytes": 27685,
+      "sha256": "6bf6b1eb415226b7c6d41a0e09f91bf9ce3412bfb5e758baa7410860922eaaaa"
+    }
+  ]
+}

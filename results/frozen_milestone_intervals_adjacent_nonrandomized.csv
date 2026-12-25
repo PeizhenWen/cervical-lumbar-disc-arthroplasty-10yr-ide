@@ -1,0 +1,11 @@
+trial_id,track,design_class,arm,population,interval_idx,t_start,t_end,width_yr,n_total,n_start,events,n_end,censored,n_eff,person_years
+SECURE_C_1L_AsTreated,Track1_Cervical_1L,Fixed_Semi_Poly,1,as_treated,0,0.0,2.0,2.0,236,236,4,215,17,227.5,451.0
+SECURE_C_1L_AsTreated,Track1_Cervical_1L,Fixed_Semi_Poly,1,as_treated,1,2.0,5.0,3.0,236,215,3,195,17,206.5,615.0
+SECURE_C_1L_AsTreated,Track1_Cervical_1L,Fixed_Semi_Poly,1,as_treated,2,5.0,7.0,2.0,236,195,3,185,7,191.5,380.0
+SECURE_C_1L_AsTreated,Track1_Cervical_1L,Fixed_Semi_Poly,0,as_treated,0,0.0,2.0,2.0,144,144,6,115,23,132.5,259.0
+SECURE_C_1L_AsTreated,Track1_Cervical_1L,Fixed_Semi_Poly,0,as_treated,1,2.0,5.0,3.0,144,115,6,107,2,114.0,333.0
+SECURE_C_1L_AsTreated,Track1_Cervical_1L,Fixed_Semi_Poly,0,as_treated,2,5.0,7.0,2.0,144,107,11,96,0,107.0,203.0
+PCM_1L_Safety,Track1_Cervical_1L,Mobile_Poly,1,safety,0,0.0,2.0,2.0,214,214,5,189,20,204.0,403.0
+PCM_1L_Safety,Track1_Cervical_1L,Mobile_Poly,1,safety,1,2.0,5.0,3.0,214,189,2,163,24,177.0,528.0
+PCM_1L_Safety,Track1_Cervical_1L,Mobile_Poly,0,safety,0,0.0,2.0,2.0,190,190,6,151,33,173.5,341.0
+PCM_1L_Safety,Track1_Cervical_1L,Mobile_Poly,0,safety,1,2.0,5.0,3.0,190,151,5,130,16,143.0,421.5
