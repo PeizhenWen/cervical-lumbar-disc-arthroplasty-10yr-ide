@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Master Deterministic Statistical Pipeline — Article 28 (O07) (final Milestone-Anchored Interval-Censored Engine).
+Master Deterministic Statistical Pipeline — Article 28 (O07) — JAMA Surgery (v3.2.2 Milestone-Anchored Interval-Censored Engine).
 100% verbatim-verified primary data (19 official FDA SSED PDFs across all 15 MJO PMAs,
 ClinicalTrials.gov v2 results, live PubMed/PMC 2-to-10-year IDE publications,
 complete 6,257-report openFDA MAUDE MJO census, and all 15 FDA MJO recalls).
@@ -739,13 +739,18 @@ def build_frozen_milestone_datasets():
     # ------------------------------------------------------------------
     # TRACK 1: 1-LEVEL CERVICAL CDA vs ACDF (6 Approved Concurrent RCTs)
     # ------------------------------------------------------------------
-    # 1. Prestige ST (276 vs 265): 0-2yr SSI 9 vs 21 (SSED); 2-7yr +2 vs +8 (Burkus 2014; NO 5-yr boundary!)
+    # 1. Prestige ST (276 vs 265): Verified operative index reoperations!
+    # FDA SSED P060018 Table 4 & P090029 pp.36-37 document 21 control SSI <=24mo, of which 5 were noninvasive
+    # external bone growth stimulators (BGS) ONLY (zero surgery) -> 16 operative index surgeries (9 vs 16) in 0-2yr.
+    # Removing those 5 non-surgical events returns them to the Year-2 operative risk set (n_end: 198 -> 203),
+    # continuing into 2-7yr (+2 vs +8 operative surgeries; Burkus 2014 exact 7-yr completers: 212 vs 183).
+    # Broader FDA-protocol SSI (incl. 5 BGS: 9 vs 21) and late-crossover worst-case (2-7yr: +10) are retained as sensitivities!
     idx_rows += build_milestone_life_table_for_arm("Prestige_ST_1L", "Track1_Cervical_1L", "Metal_Ceramic", 1, 276, [
         {"t_start": 0.0, "t_end": 2.0, "new_events": 9, "n_remaining_at_end": 223},
         {"t_start": 2.0, "t_end": 7.0, "new_events": 2, "n_remaining_at_end": 212},
     ])
     idx_rows += build_milestone_life_table_for_arm("Prestige_ST_1L", "Track1_Cervical_1L", "Metal_Ceramic", 0, 265, [
-        {"t_start": 0.0, "t_end": 2.0, "new_events": 21, "n_remaining_at_end": 198},
+        {"t_start": 0.0, "t_end": 2.0, "new_events": 16, "n_remaining_at_end": 203},
         {"t_start": 2.0, "t_end": 7.0, "new_events": 8, "n_remaining_at_end": 183},
     ])
     # Adjacent Prestige ST: common published boundaries across both arms are 0-5yr (8 vs 13) and 5-7yr (+3 vs +11)
@@ -1078,7 +1083,7 @@ def run_milestone_tipping_point(df_track: pd.DataFrame, tau: float, lambda_ctl: 
     def _solve_continuous_root(fn, lo=1.0, hi=20.0):
         f_lo = fn(lo)
         if f_lo <= 0.0:
-            return round(lo, 2)
+            return "BASELINE_LE_ZERO"
         f_hi = fn(hi)
         if f_hi > 0.0:
             return None
@@ -1108,13 +1113,16 @@ def run_milestone_tipping_point(df_track: pd.DataFrame, tau: float, lambda_ctl: 
             "ci_high_mo": round(ci_hi_mo, 2),
             "p_value": p,
         })
+    baseline_ci_incl_zero = (lam_lose_sig == "BASELINE_LE_ZERO")
     return {
         "tau_yr": float(tau),
         "lambda_ctl": float(lambda_ctl),
         "baseline_delta_rmst_mo": base["delta_rmst_mo"],
         "se_yr": se_yr,
-        "lambda_star_lose_significance": lam_lose_sig if lam_lose_sig is not None else ">20.0",
-        "lambda_star_nullify_point_est": lam_nullify if lam_nullify is not None else ">20.0",
+        "se_handling": "baseline_greenwood_se_held_fixed_across_lambda",
+        "baseline_ci_includes_zero": baseline_ci_incl_zero,
+        "lambda_star_lose_significance": ("Baseline CI <= 0" if baseline_ci_incl_zero else (lam_lose_sig if lam_lose_sig is not None else ">20.0")),
+        "lambda_star_nullify_point_est": ("Baseline <= 0" if lam_nullify == "BASELINE_LE_ZERO" else (lam_nullify if lam_nullify is not None else ">20.0")),
         "sensitivity_grid": grid,
     }
 
@@ -1252,6 +1260,11 @@ def analyze_full_maude_and_recalls():
         is_lit = any("literature" in s for s in srcs) or bool(re.search(r"\b(literature report|published article|journal article|et al\.)\b", raw_txt, re.I))
         is_consumer_only = (len(srcs) > 0) and all("consumer" in s for s in srcs)
 
+        devs_r = r.get("device") or []
+        dev_str_u = " ".join(str(d.get(k) or "") for d in devs_r for k in ("brand_name", "model_number", "generic_name")).upper()
+        is_prodiscc_variant = (dev == "ProDisc-C") and any(
+            tok in dev_str_u for tok in ("VIVO", " SK", "SK,", "SK-", "PRODISC-C SK", "PRODISC C SK", "NOVA")
+        )
         yr_str = (r.get("date_received") or "")[:4]
         yr = int(yr_str) if yr_str.isdigit() else None
         rows.append({
@@ -1259,6 +1272,7 @@ def analyze_full_maude_and_recalls():
             "year": yr,
             "event_type": r.get("event_type") or "Missing",
             "device": dev,
+            "is_prodiscc_variant": is_prodiscc_variant,
             "anatomy": anat,
             "design_class": design,
             "pathway": pathway,
@@ -1414,10 +1428,13 @@ def analyze_full_maude_and_recalls():
         "leave_out_M6C_fda_osteolysis": _mh(_drop_device(pathway_frame, "M6-C"), "f_osteo_code"),
         "leave_out_Simplify_fda_osteolysis": _mh(_drop_device(pathway_frame, "Simplify"), "f_osteo_code"),
         "leave_out_Synergy_fda_osteolysis": _mh(_drop_device(pathway_frame, "Synergy Disc"), "f_osteo_code"),
+        "excl_prodiscc_skvivo_fda_osteolysis": _mh(pathway_frame[~pathway_frame["is_prodiscc_variant"]].copy(), "f_osteo_code"),
+        "excl_all_prodiscc_fda_osteolysis": _mh(pathway_frame[pathway_frame["device"] != "ProDisc-C"].copy(), "f_osteo_code"),
     }
     # non-literature year-stratified osteolysis
     pathway_nolit = cerv_nolit[cerv_nolit["pathway"].isin(["Historical_Control_PMA", "Concurrent_RCT_PMA"])].copy()
     maude_year_stratified["hist_vs_concurrent_fda_osteolysis_nonlit"] = _mh(pathway_nolit, "f_osteo_code")
+    prodiscc_variant_n = int(df["is_prodiscc_variant"].sum())
 
     return {
         "total_reports": int(len(df)),
@@ -1436,6 +1453,7 @@ def analyze_full_maude_and_recalls():
         "per_device_summary": dev_table,
         "within_cervical_signals": signals,
         "year_stratified_and_sensitivity": maude_year_stratified,
+        "prodiscc_variant_identified_n": prodiscc_variant_n,
         "annual_trend": yr_trend,
         "recalls_summary": {
             "total_recalls": int(len(df_rec)),
@@ -1536,6 +1554,7 @@ def mantel_haenszel_ror(frame: pd.DataFrame, exposed_mask: pd.Series, outcome_co
     sum_pr = sum_qs = sum_cross = 0.0
     n_strata = 0
     years = []
+    annual_cells = []
     for key, g in frame.groupby(strata_col):
         if pd.isna(key):
             continue
@@ -1549,6 +1568,11 @@ def mantel_haenszel_ror(frame: pd.DataFrame, exposed_mask: pd.Series, outcome_co
             continue
         n_strata += 1
         years.append(int(key))
+        annual_cells.append({
+            "year": int(key),
+            "a": a, "b": b, "n_exp": a + b,
+            "c": c, "d": d, "n_ctl": c + d,
+        })
         ri = a * d / n
         si = b * c / n
         num += ri
@@ -1572,20 +1596,26 @@ def mantel_haenszel_ror(frame: pd.DataFrame, exposed_mask: pd.Series, outcome_co
     c = int(frame.loc[~exposed_mask, outcome_col].sum())
     d = int((~frame.loc[~exposed_mask, outcome_col]).sum())
     crude = ror_2x2(a, b, c, d)
+    yrs_sorted = sorted(years)
+    excluded_in_range = [y for y in range(min(yrs_sorted), max(yrs_sorted) + 1) if y not in set(yrs_sorted)]
     return {
         "mh_ror": round(float(or_mh), 2),
         "ci_low": round(float(lo), 2),
         "ci_high": round(float(hi), 2),
         "p_value": pval,
         "n_strata": int(n_strata),
-        "year_min": int(min(years)),
-        "year_max": int(max(years)),
+        "year_min": int(min(yrs_sorted)),
+        "year_max": int(max(yrs_sorted)),
+        "strata_years": yrs_sorted,
+        "excluded_in_range_years": excluded_in_range,
+        "annual_cells": annual_cells,
         "crude_ror": crude["ror"],
         "crude_ci_low": crude["ci_low"],
         "crude_ci_high": crude["ci_high"],
         "crude_p_fisher": crude["p_fisher"],
         "a": a, "b": b, "c": c, "d": d,
         "e_value": e_value_from_or(or_mh, lo, hi, (a + c) / max(1, a + b + c + d)),
+        "e_value_sqrt_conservative": e_value_from_or(or_mh, lo, hi, 0.25),
     }
 
 
@@ -1773,20 +1803,106 @@ def main():
         },
     }
 
-    # Prespecified Sensitivity 2A: Track 1 Index Reop REMOVING 5 External Bone Growth Stimulators in Prestige ST (0-2 yr ACDF 21 -> 16)
-    df_idx_nobgs = df_idx.copy()
-    mask_bgs = (df_idx_nobgs["trial_id"] == "Prestige_ST_1L") & (df_idx_nobgs["arm"] == 0) & (df_idx_nobgs["t_start"] == 0.0) & (df_idx_nobgs["t_end"] == 2.0)
-    df_idx_nobgs.loc[mask_bgs, "events"] = 16
-    # Removing 5 non-surgical BGS events moves those 5 patients into non-event censored/at-risk pool; exact actuarial recomputation:
-    df_idx_nobgs.loc[mask_bgs, "censored"] = df_idx_nobgs.loc[mask_bgs, "n_start"] - 16 - df_idx_nobgs.loc[mask_bgs, "n_end"]
-    df_idx_nobgs.loc[mask_bgs, "n_eff"] = df_idx_nobgs.loc[mask_bgs, "n_start"] - 0.5 * df_idx_nobgs.loc[mask_bgs, "censored"]
-    df_idx_nobgs.loc[mask_bgs, "person_years"] = 0.5 * (df_idx_nobgs.loc[mask_bgs, "n_start"] + df_idx_nobgs.loc[mask_bgs, "n_end"]) * 2.0
-    sub_t1_nobgs = df_idx_nobgs[df_idx_nobgs["track"] == "Track1_Cervical_1L"]
-    sens_bgs = {
-        "bgs_removed_n": 5,
-        "overall_interval_hr": stratified_interval_hr(sub_t1_nobgs),
-        "window_0_2yr": piecewise_interval_hr(sub_t1_nobgs, 0.0, 2.0),
-        "rmst_7yr": delta_rmst_milestone_horizon(sub_t1_nobgs, 7.0),
+    # Sensitivity 2A-1: Broader FDA-Protocol Secondary-Intervention Endpoint (INCLUDING 5 Noninvasive BGS in Prestige ST: 0-2yr 21, n_end=198)
+    df_idx_withbgs = df_idx.copy()
+    m0_wb = (df_idx_withbgs["trial_id"] == "Prestige_ST_1L") & (df_idx_withbgs["arm"] == 0) & (df_idx_withbgs["t_start"] == 0.0)
+    m1_wb = (df_idx_withbgs["trial_id"] == "Prestige_ST_1L") & (df_idx_withbgs["arm"] == 0) & (df_idx_withbgs["t_start"] == 2.0)
+    df_idx_withbgs.loc[m0_wb, "events"] = 21
+    df_idx_withbgs.loc[m0_wb, "n_end"] = 198
+    df_idx_withbgs.loc[m0_wb, "censored"] = 265 - 21 - 198
+    df_idx_withbgs.loc[m0_wb, "n_eff"] = 265 - 0.5 * 46
+    df_idx_withbgs.loc[m0_wb, "person_years"] = 0.5 * (265 + 198) * 2.0
+    df_idx_withbgs.loc[m1_wb, "n_start"] = 198
+    df_idx_withbgs.loc[m1_wb, "censored"] = 198 - 8 - 183
+    df_idx_withbgs.loc[m1_wb, "n_eff"] = 198 - 0.5 * 7
+    df_idx_withbgs.loc[m1_wb, "person_years"] = 0.5 * (198 + 183) * 5.0
+    sub_t1_withbgs = df_idx_withbgs[df_idx_withbgs["track"] == "Track1_Cervical_1L"]
+    keep_wb7 = trials_reaching_milestone(sub_t1_withbgs, 7.0)
+    sens_fda_bgs = {
+        "bgs_included_n": 5,
+        "overall_interval_hr": stratified_interval_hr(sub_t1_withbgs),
+        "window_0_2yr": piecewise_interval_hr(sub_t1_withbgs, 0.0, 2.0),
+        "rmst_7yr": delta_rmst_milestone_horizon(sub_t1_withbgs, 7.0),
+        "tipping_7yr_ctl_1x": run_milestone_tipping_point(sub_t1_withbgs[sub_t1_withbgs["trial_id"].isin(keep_wb7)], 7.0, lambda_ctl=1.0)["lambda_star_lose_significance"],
+        "tipping_7yr_ctl_05x": run_milestone_tipping_point(sub_t1_withbgs[sub_t1_withbgs["trial_id"].isin(keep_wb7)], 7.0, lambda_ctl=0.5)["lambda_star_lose_significance"],
+    }
+
+    # Sensitivity 2A-2: Worst-case BGS late-crossover (if up to 2 of 5 BGS-only subjects later underwent Yr-3 C6-C7 posterior fusion in P090029 Table 19 -> 2-7yr events 8 -> 10)
+    df_idx_bgslate = df_idx.copy()
+    m1_bl = (df_idx_bgslate["trial_id"] == "Prestige_ST_1L") & (df_idx_bgslate["arm"] == 0) & (df_idx_bgslate["t_start"] == 2.0)
+    df_idx_bgslate.loc[m1_bl, "events"] = 10
+    df_idx_bgslate.loc[m1_bl, "censored"] = 203 - 10 - 183
+    df_idx_bgslate.loc[m1_bl, "n_eff"] = 203 - 0.5 * 10
+    df_idx_bgslate.loc[m1_bl, "person_years"] = 0.5 * (203 + 183) * 5.0
+    sub_t1_bgslate = df_idx_bgslate[df_idx_bgslate["track"] == "Track1_Cervical_1L"]
+    sens_bgs_late = {
+        "assumed_late_reops_among_5_bgs": 2,
+        "overall_interval_hr": stratified_interval_hr(sub_t1_bgslate),
+        "rmst_7yr": delta_rmst_milestone_horizon(sub_t1_bgslate, 7.0),
+        "tipping_7yr_ctl_1x": run_milestone_tipping_point(sub_t1_bgslate[sub_t1_bgslate["trial_id"].isin(keep_wb7)], 7.0, lambda_ctl=1.0)["lambda_star_lose_significance"],
+    }
+
+    # Sensitivity 2A-3: Fixed Year-2 risk set (n_end=198 instead of restoring 5 BGS subjects to 203)
+    df_idx_fix198 = df_idx.copy()
+    m0_f = (df_idx_fix198["trial_id"] == "Prestige_ST_1L") & (df_idx_fix198["arm"] == 0) & (df_idx_fix198["t_start"] == 0.0)
+    m1_f = (df_idx_fix198["trial_id"] == "Prestige_ST_1L") & (df_idx_fix198["arm"] == 0) & (df_idx_fix198["t_start"] == 2.0)
+    df_idx_fix198.loc[m0_f, "n_end"] = 198
+    df_idx_fix198.loc[m0_f, "censored"] = 265 - 16 - 198
+    df_idx_fix198.loc[m0_f, "n_eff"] = 265 - 0.5 * 51
+    df_idx_fix198.loc[m0_f, "person_years"] = 0.5 * (265 + 198) * 2.0
+    df_idx_fix198.loc[m1_f, "n_start"] = 198
+    df_idx_fix198.loc[m1_f, "censored"] = 198 - 8 - 183
+    df_idx_fix198.loc[m1_f, "n_eff"] = 198 - 0.5 * 7
+    df_idx_fix198.loc[m1_f, "person_years"] = 0.5 * (198 + 183) * 5.0
+    sub_t1_fix198 = df_idx_fix198[df_idx_fix198["track"] == "Track1_Cervical_1L"]
+    sens_bgs_fix198 = {
+        "overall_interval_hr": stratified_interval_hr(sub_t1_fix198),
+        "rmst_7yr": delta_rmst_milestone_horizon(sub_t1_fix198, 7.0),
+        "tipping_7yr_ctl_1x": run_milestone_tipping_point(sub_t1_fix198[sub_t1_fix198["trial_id"].isin(keep_wb7)], 7.0, lambda_ctl=1.0)["lambda_star_lose_significance"],
+    }
+
+    # Sensitivity 2A-4: Excluding SECURE-C (addresses 7-yr control risk-set cap 101->99 & as-treated adjacent denominator)
+    t1_idx_nosec = df_idx[(df_idx["track"] == "Track1_Cervical_1L") & (df_idx["trial_id"] != "SECURE_C_1L")]
+    sens_nosec = {
+        "track1_index_excl_secure_c_hr": stratified_interval_hr(t1_idx_nosec),
+        "track1_index_excl_secure_c_rmst_7yr": delta_rmst_milestone_horizon(t1_idx_nosec, 7.0),
+        "track1_adjacent_excl_secure_c_hr": stratified_interval_hr(t1_adj_without_secure),
+    }
+
+    # Trial-level HRs & between-trial heterogeneity (Cochran Q, I2) across all tracks
+    def _trial_heterogeneity(dsub):
+        per_t = []
+        lhrs, vars_ = [], []
+        for tid, g in dsub.groupby("trial_id", sort=False):
+            r = stratified_interval_hr(g)
+            per_t.append({
+                "trial_id": tid,
+                "events_tda": r["events_tda"], "events_ctl": r["events_ctl"],
+                "n_tda": r["n_tda"], "n_ctl": r["n_ctl"],
+                "hr": r["hr"], "ci_low": r["ci_low"], "ci_high": r["ci_high"], "p_value": r["p_value"],
+            })
+            if r["events_tda"] > 0 and r["events_ctl"] > 0:
+                lhr = math.log(r["hr"])
+                se = (math.log(r["ci_high"]) - math.log(r["ci_low"])) / (2.0 * 1.959963984540054)
+                lhrs.append(lhr)
+                vars_.append(se ** 2)
+        q_val = p_q = i2_val = None
+        df_q = max(0, len(lhrs) - 1)
+        if len(lhrs) >= 2:
+            ws = [1.0 / v for v in vars_]
+            mu = sum(w * x for w, x in zip(ws, lhrs)) / sum(ws)
+            q_val = float(sum(w * (x - mu) ** 2 for w, x in zip(ws, lhrs)))
+            p_q = float(1.0 - stats.chi2.cdf(q_val, df_q))
+            i2_val = round(max(0.0, (q_val - df_q) / q_val * 100.0) if q_val > 0 else 0.0, 1)
+            q_val = round(q_val, 2)
+        return {"per_trial": per_t, "cochran_q": q_val, "df": df_q, "p_heterogeneity": p_q, "i2_pct": i2_val}
+
+    heterogeneity = {
+        "Track1_index": _trial_heterogeneity(df_idx[df_idx["track"] == "Track1_Cervical_1L"]),
+        "Track1_adjacent": _trial_heterogeneity(df_adj[df_adj["track"] == "Track1_Cervical_1L"]),
+        "Track2_index": _trial_heterogeneity(df_idx[df_idx["track"] == "Track2_Cervical_2L"]),
+        "Track2_adjacent": _trial_heterogeneity(df_adj[df_adj["track"] == "Track2_Cervical_2L"]),
+        "Track3_index": _trial_heterogeneity(df_idx[df_idx["track"] == "Track3_Lumbar"]),
     }
 
     # Prespecified Sensitivity 2B: Track 1 INCLUDING Unapproved DISCOVER 1L + Blinded NORCAT 1L
@@ -1982,17 +2098,22 @@ def main():
     master = {
         "study_metadata": {
             "article_id": "Article 28 (O07)",
-            "target_journal": "unspecified",
+            "target_journal": "The Spine Journal",
             "product_code_firewall": "MJO",
-            "analysis_date": "2026-12-25",
+            "analysis_date": "2026-12-26",
             "python_version": "3.10",
+            "track1_primary_definition": "verified_operative_index_reoperation_excl_5_noninvasive_bgs",
         },
         "module1_regulatory_taxonomy": reg_summary,
         "module2_piecewise_survival": survival_results,
         "module2_population_and_reconstruction": population_sensitivity,
         "module2_reconstruction_uncertainty": reconstruction_uncertainty,
+        "module2_trial_heterogeneity": heterogeneity,
         "module2_sensitivities": {
-            "bgs_removed_track1": sens_bgs,
+            "fda_protocol_incl_bgs_track1": sens_fda_bgs,
+            "bgs_late_crossover_worstcase_track1": sens_bgs_late,
+            "bgs_fixed_riskset_198_track1": sens_bgs_fix198,
+            "secure_c_excluded": sens_nosec,
             "external_unapproved_and_blinded_track1": sens_unappr,
             "biomechanical_design_subgroups_track1": subgroups_t1,
         },
@@ -2027,7 +2148,9 @@ def main():
                 print(f"    [{pw['window']:8s}] Poisson HR={pw['hr']:.3f} ({pw['ci_low']:.3f}-{pw['ci_high']:.3f}, P={pw['p_value']:.3g}) | IR={pw['ir_tda_per_100py']:.2f} vs {pw['ir_ctl_per_100py']:.2f}/100py")
 
     print("\n--- MODULE 2 SENSITIVITIES ---")
-    print("  BGS-free Track 1:", sens_bgs["overall_interval_hr"]["hr"], "0-2yr:", sens_bgs["window_0_2yr"]["hr"], "7yr dRMST:", sens_bgs["rmst_7yr"]["delta_rmst_mo"])
+    print("  FDA-Protocol (+5 BGS) Track 1:", sens_fda_bgs["overall_interval_hr"]["hr"], "0-2yr:", sens_fda_bgs["window_0_2yr"]["hr"], "7yr dRMST:", sens_fda_bgs["rmst_7yr"]["delta_rmst_mo"])
+    print("  Late-Crossover (2/5 BGS) Track 1:", sens_bgs_late["overall_interval_hr"]["hr"], "7yr dRMST:", sens_bgs_late["rmst_7yr"]["delta_rmst_mo"])
+    print("  Excl. SECURE-C Track 1 Index:", sens_nosec["track1_index_excl_secure_c_hr"]["hr"], "7yr dRMST:", sens_nosec["track1_index_excl_secure_c_rmst_7yr"]["delta_rmst_mo"])
     print("  +DISCOVER/+NORCAT Track 1:", sens_unappr["overall_interval_hr"]["hr"], "External alone:", sens_unappr["discover_plus_norcat_alone_hr"])
     print("  Design-class interaction P:", subgroups_t1["interaction_p_value"])
 

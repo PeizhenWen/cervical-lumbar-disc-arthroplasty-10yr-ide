@@ -8,10 +8,7 @@ suppressPackageStartupMessages({
   library(jsonlite)
 })
 
-args_all <- commandArgs(trailingOnly = FALSE)
-file_arg <- grep("^--file=", args_all, value = TRUE)
-script_dir <- if (length(file_arg) > 0) dirname(normalizePath(sub("^--file=", "", file_arg[1]))) else getwd()
-base_dir <- normalizePath(file.path(script_dir, ".."), mustWork = FALSE)
+base_dir <- str(Path(__file__).resolve().parents[1])
 res_dir  <- file.path(base_dir, "_WORK/03_results")
 ver_dir  <- file.path(base_dir, "_WORK/06_verification")
 dir.create(ver_dir, showWarnings = FALSE, recursive = TRUE)
@@ -382,6 +379,7 @@ cerv$osteo_any_b <- tolower(as.character(cerv$osteo_any)) == "true"
 cerv$f_inf_b     <- tolower(as.character(cerv$f_inf_code)) == "true"
 cerv$n_rev_b     <- tolower(as.character(cerv$n_rev)) == "true"
 cerv$mig_any_b   <- tolower(as.character(cerv$mig_any)) == "true"
+cerv$is_pc_var_b <- tolower(as.character(cerv$is_prodiscc_variant)) == "true"
 cerv_nolit <- cerv[!cerv$is_lit_b & !cerv$is_cons_b, ]
 
 hc_rct <- cerv[cerv$pathway %in% c("Historical_Control_PMA", "Concurrent_RCT_PMA"), ]
@@ -445,7 +443,9 @@ r_maude_mh <- list(
   hist_vs_concurrent_fda_osteolysis_nonlit = mh_check(hc_rct_nl, "f_osteo_b"),
   leave_out_M6C_fda_osteolysis = mh_check(hc_rct[hc_rct$device != "M6-C", ], "f_osteo_b"),
   leave_out_Simplify_fda_osteolysis = mh_check(hc_rct[hc_rct$device != "Simplify", ], "f_osteo_b"),
-  leave_out_Synergy_fda_osteolysis = mh_check(hc_rct[hc_rct$device != "Synergy Disc", ], "f_osteo_b")
+  leave_out_Synergy_fda_osteolysis = mh_check(hc_rct[hc_rct$device != "Synergy Disc", ], "f_osteo_b"),
+  excl_prodiscc_skvivo_fda_osteolysis = mh_check(hc_rct[!hc_rct$is_pc_var_b, ], "f_osteo_b"),
+  excl_all_prodiscc_fda_osteolysis = mh_check(hc_rct[hc_rct$device != "ProDisc-C", ], "f_osteo_b")
 )
 
 for (k in names(r_maude_mh)) {

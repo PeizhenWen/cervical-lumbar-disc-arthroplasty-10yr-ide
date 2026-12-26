@@ -1,8 +1,8 @@
 trial_id,track,design_class,arm,population,interval_idx,t_start,t_end,width_yr,n_total,n_start,events,n_end,censored,n_eff,person_years
 Prestige_ST_1L,Track1_Cervical_1L,Metal_Ceramic,1,randomized,0,0.0,2.0,2.0,276,276,9,223,44,254.0,499.0
 Prestige_ST_1L,Track1_Cervical_1L,Metal_Ceramic,1,randomized,1,2.0,7.0,5.0,276,223,2,212,9,218.5,1087.5
-Prestige_ST_1L,Track1_Cervical_1L,Metal_Ceramic,0,randomized,0,0.0,2.0,2.0,265,265,21,198,46,242.0,463.0
-Prestige_ST_1L,Track1_Cervical_1L,Metal_Ceramic,0,randomized,1,2.0,7.0,5.0,265,198,8,183,7,194.5,952.5
+Prestige_ST_1L,Track1_Cervical_1L,Metal_Ceramic,0,randomized,0,0.0,2.0,2.0,265,265,16,203,46,242.0,468.0
+Prestige_ST_1L,Track1_Cervical_1L,Metal_Ceramic,0,randomized,1,2.0,7.0,5.0,265,203,8,183,12,197.0,965.0
 ProDisc_C_1L,Track1_Cervical_1L,Fixed_Semi_Poly,1,randomized,0,0.0,2.0,2.0,103,103,2,97,4,101.0,200.0
 ProDisc_C_1L,Track1_Cervical_1L,Fixed_Semi_Poly,1,randomized,1,2.0,5.0,3.0,103,97,1,78,18,88.0,262.5
 ProDisc_C_1L,Track1_Cervical_1L,Fixed_Semi_Poly,1,randomized,2,5.0,7.0,2.0,103,78,4,74,0,78.0,152.0

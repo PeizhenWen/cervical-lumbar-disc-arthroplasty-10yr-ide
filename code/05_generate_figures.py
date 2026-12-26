@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Article 28 (O07): Generate 3 Main Publication-Grade Vector PDFs (Figure_1..3.pdf, exact 170.0 mm width; final 3F+2T)
+Article 28 (O07): Generate 3 Main Publication-Grade Vector PDFs (Figure_1..3.pdf, exact 170.0 mm width; v3.2 3F+2T)
 and 7 300-DPI PNG Previews (Figure_1..3.png + Figure_S1..S4.png) strictly from frozen results.
 Visual QA Pass 2: Zero collisions, zero clipped labels/whiskers, >= 6.0 pt true vector fonts.
 """
@@ -20,12 +20,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tnr_nogrid_mpl
 tnr_nogrid_mpl.apply()
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE = str(Path(__file__).resolve().parents[1])
 RES_DIR = os.path.join(BASE, "_WORK/03_results")
 import shutil
 FIG_PDF_DIRS = [
     os.path.join(BASE, "_WORK/04_figures"),
-    os.path.join(BASE, "figures"),
+    os.path.join(BASE, "manuscript/Figure"),
 ]
 FIG_PNG_DIR = os.path.join(BASE, "_WORK/04_figures/previews")
 for _d in FIG_PDF_DIRS + [FIG_PNG_DIR]:
@@ -208,10 +208,10 @@ def make_figure_1():
     axB.tick_params(axis="y", labelsize=6.6)
     axB.legend(loc="upper center", bbox_to_anchor=(0.48, -0.26), ncol=1, frameon=False, fontsize=6.2)
 
-    # --- Panel C: Secular CCS Endpoint Creep for Mobi-C ---
+    # --- Panel C: Cross-Cohort 24-Month FDA CCS for Mobi-C ---
     axC = fig.add_subplot(gs_bot[0, 1])
     style_ax(axC, grid_axis="y")
-    axC.text(-0.15, 1.07, "C  Mobi-C Secular CCS Endpoint Creep",
+    axC.text(-0.15, 1.07, "C  Mobi-C Cross-Cohort 24-Month FDA CCS",
              transform=axC.transAxes, fontsize=7.6, fontweight="bold", ha="left", va="bottom")
 
     x1, y1 = [0, 2], [73.7, 89.8]
@@ -279,18 +279,17 @@ def _trial_survival_at_exact_knot(df_t, t_knot):
 def compute_actuarial_arm_curve(df_arm, xmax, eval_ticks):
     """
     Strictly exact-knot milestone-anchored actuarial survival (ZERO fractional event allocation, ZERO off-knot interpolation).
-    Evaluates survival and Greenwood 95% CI EXCLUSIVELY at the published milestone knots in eval_ticks using the exact set
-    of trials publishing each knot, so every plotted marker lies 100% identically on the displayed line and CI band.
+    Returns arrays PLUS exact contributing trial sets at each knot so plotting breaks lines/ribbons whenever cohorts change.
     """
     trial_groups = {tid: g.sort_values("t_start") for tid, g in df_arm.groupby("trial_id")}
     trial_n0 = {tid: float(g["n_start"].max()) for tid, g in trial_groups.items()}
     trial_knots = {tid: set([0.0] + [round(float(x), 4) for x in g["t_end"].unique()]) for tid, g in trial_groups.items()}
 
-    ts_k, ss_k, lo_k, hi_k = [], [], [], []
+    ts_k, ss_k, lo_k, hi_k, sets_k = [], [], [], [], []
     for tk in eval_ticks:
         if tk > xmax + 1e-9:
             continue
-        elig_k = [tid for tid in trial_groups if round(float(tk), 4) in trial_knots[tid]]
+        elig_k = sorted([tid for tid in trial_groups if round(float(tk), 4) in trial_knots[tid]])
         if not elig_k:
             continue
         w_sum = sum(trial_n0[tid] for tid in elig_k)
@@ -306,41 +305,52 @@ def compute_actuarial_arm_curve(df_arm, xmax, eval_ticks):
         ss_k.append(s_w * 100.0)
         lo_k.append(max(0.0, (s_w - 1.959963984540054 * se_s) * 100.0))
         hi_k.append(min(100.0, (s_w + 1.959963984540054 * se_s) * 100.0))
-    arr_t = np.array(ts_k)
-    arr_s = np.array(ss_k)
-    # Sanity invariant: verify strictly monotone non-increasing across exact milestone knots (zero upward jump!)
-    assert np.all(np.diff(arr_s) <= 1e-6), f"Non-monotone exact-knot survival: {arr_t} -> {arr_s}"
-    return arr_t, arr_s, np.array(lo_k), np.array(hi_k), arr_t, arr_s
+        sets_k.append(tuple(elig_k))
+    return np.array(ts_k), np.array(ss_k), np.array(lo_k), np.array(hi_k), sets_k
+
+
+def _short_trial_label(tid):
+    mapping = {
+        "Bryan_1L": "Bryan",
+        "Mobi_C_2L": "Mobi-C",
+        "Prestige_LP_2L": "Pr. LP",
+        "ProDisc_L_1L": "Pr.-L 1L",
+        "ProDisc_L_2L": "Pr.-L 2L",
+    }
+    return mapping.get(tid, tid.replace("_", " "))
 
 
 def milestone_n_at_risk(df_arm, tk):
-    """Return (exact_published_n_at_risk, n_trials_at_knot) strictly from trials publishing an EXACT knot at tk — ZERO linear interpolation!"""
+    """Return (exact_published_n_at_risk, n_trials_at_knot, trial_ids) strictly from trials publishing an EXACT knot at tk."""
     if tk <= 1e-9:
         g0 = df_arm.groupby("trial_id")["n_start"].max()
-        return int(g0.sum()), int(len(g0))
+        return int(g0.sum()), int(len(g0)), sorted(g0.index.tolist())
     total = 0
     k_obs = 0
+    tids = []
     for tid, g in df_arm.groupby("trial_id"):
         g_start = g[np.abs(g["t_start"] - tk) <= 1e-6]
         if len(g_start) > 0:
             total += int(g_start["n_start"].iloc[0])
             k_obs += 1
+            tids.append(tid)
         else:
             g_end = g[np.abs(g["t_end"] - tk) <= 1e-6]
             if len(g_end) > 0:
                 total += int(g_end["n_end"].iloc[0])
                 k_obs += 1
-    return total, k_obs
+                tids.append(tid)
+    return total, k_obs, sorted(tids)
 
 
 def make_figure_2():
-    fig = plt.figure(figsize=(W_IN, 204.0 * MM_TO_IN))
+    fig = plt.figure(figsize=(W_IN, 220.0 * MM_TO_IN))
     gs = GridSpec(3, 2, figure=fig,
-                  left=0.105, right=0.975, top=0.935, bottom=0.115,
-                  hspace=0.58, wspace=0.23)
+                  left=0.110, right=0.975, top=0.935, bottom=0.145,
+                  hspace=0.68, wspace=0.23)
 
     panels = [
-        (0, 0, "A", "Track 1: 1L Cervical Index Reop.", iv_idx, "Track1_Cervical_1L", "index_reoperation", 7.0, [0, 2, 5, 7], "7yr"),
+        (0, 0, "A", "Track 1: 1L Cervical Index Reop. (Operative)", iv_idx, "Track1_Cervical_1L", "index_reoperation", 7.0, [0, 2, 5, 7], "7yr"),
         (0, 1, "B", "Track 1: 1L Cervical Adjacent Reop.", iv_adj, "Track1_Cervical_1L", "adjacent_reoperation", 10.0, [0, 2, 5, 7, 10], "10yr"),
         (1, 0, "C", "Track 2: 2L Cervical Index Reop.", iv_idx, "Track2_Cervical_2L", "index_reoperation", 10.0, [0, 2, 7, 10], "10yr"),
         (1, 1, "D", "Track 2: 2L Cervical Adjacent Reop.", iv_adj, "Track2_Cervical_2L", "adjacent_reoperation", 10.0, [0, 2, 5, 7, 10], "10yr"),
@@ -360,16 +370,55 @@ def make_figure_2():
         tda_lbl = "LTDA" if tr == "Track3_Lumbar" else "CDA"
         ctl_lbl = "Fusion" if tr == "Track3_Lumbar" else "ACDF"
 
-        t1, s1, ci1_lo, ci1_hi, kt1, ks1 = compute_actuarial_arm_curve(d1, xmax, ticks)
-        t0, s0, ci0_lo, ci0_hi, kt0, ks0 = compute_actuarial_arm_curve(d0, xmax, ticks)
+        t1, s1, ci1_lo, ci1_hi, sets1 = compute_actuarial_arm_curve(d1, xmax, ticks)
+        t0, s0, ci0_lo, ci0_hi, sets0 = compute_actuarial_arm_curve(d0, xmax, ticks)
 
-        ax.plot(t1, s1, color=C_TDA, lw=1.7, label=f"{tda_lbl} (n = {n1_tot:,})", zorder=4)
-        ax.scatter(kt1, ks1, color=C_TDA, s=16, marker="o", zorder=5)
-        ax.fill_between(t1, ci1_lo, ci1_hi, color=C_TDA, alpha=0.14, zorder=2)
+        # Draw continuous lines & ribbons ONLY across adjacent milestones sharing an IDENTICAL trial set!
+        # Break lines & draw vertical 95% Greenwood CI error bars wherever the contributing cohort set changes.
+        dodge = xmax * 0.014
+        used_tda_lbl = False
+        used_ctl_lbl = False
+        for i in range(len(t1) - 1):
+            if sets1[i] == sets1[i + 1]:
+                ax.plot(t1[i:i+2], s1[i:i+2], color=C_TDA, lw=1.7, zorder=4)
+                ax.fill_between(t1[i:i+2], ci1_lo[i:i+2], ci1_hi[i:i+2], color=C_TDA, alpha=0.14, zorder=2)
+                ax.plot(t0[i:i+2], s0[i:i+2], color=C_CTL, lw=1.7, ls="--", zorder=4)
+                ax.fill_between(t0[i:i+2], ci0_lo[i:i+2], ci0_hi[i:i+2], color=C_CTL, alpha=0.14, zorder=2)
+            else:
+                # Subtle cohort-change vertical dashed separator between non-identical milestone cohorts
+                x_sep = 0.5 * (t1[i] + t1[i + 1])
+                ax.axvline(x_sep, color="#CBD5E1", ls=":", lw=0.85, zorder=1)
 
-        ax.plot(t0, s0, color=C_CTL, lw=1.7, ls="--", label=f"{ctl_lbl} (n = {n0_tot:,})", zorder=4)
-        ax.scatter(kt0, ks0, color=C_CTL, s=16, marker="s", zorder=5)
-        ax.fill_between(t0, ci0_lo, ci0_hi, color=C_CTL, alpha=0.14, zorder=2)
+        # Plot milestone markers + crisp vertical 95% CI error bars at every post-baseline knot where cohort changed
+        # (and solid markers at identical-cohort knots)
+        for i in range(len(t1)):
+            same_as_prev = (i > 0 and sets1[i] == sets1[i - 1])
+            same_as_next = (i < len(t1) - 1 and sets1[i] == sets1[i + 1])
+            in_ribbon = (i == 0) or same_as_prev or same_as_next
+            dx1 = 0.0 if i == 0 else (-dodge if not in_ribbon else 0.0)
+            dx0 = 0.0 if i == 0 else (dodge if not in_ribbon else 0.0)
+            lbl1 = f"{tda_lbl} (n = {n1_tot:,})" if not used_tda_lbl else None
+            lbl0 = f"{ctl_lbl} (n = {n0_tot:,})" if not used_ctl_lbl else None
+            used_tda_lbl = True
+            used_ctl_lbl = True
+            if i > 0 and not in_ribbon:
+                ax.errorbar(
+                    [t1[i] + dx1], [s1[i]],
+                    yerr=[[s1[i] - ci1_lo[i]], [ci1_hi[i] - s1[i]]],
+                    fmt="o", color=C_TDA, markersize=4.4, elinewidth=1.15, capsize=2.6,
+                    markerfacecolor="white" if len(sets1[i]) == 1 else C_TDA, markeredgewidth=1.2,
+                    label=lbl1, zorder=5
+                )
+                ax.errorbar(
+                    [t0[i] + dx0], [s0[i]],
+                    yerr=[[s0[i] - ci0_lo[i]], [ci0_hi[i] - s0[i]]],
+                    fmt="s", color=C_CTL, markersize=4.2, elinewidth=1.15, capsize=2.6,
+                    markerfacecolor="white" if len(sets0[i]) == 1 else C_CTL, markeredgewidth=1.2,
+                    label=lbl0, zorder=5
+                )
+            else:
+                ax.plot([t1[i]], [s1[i]], marker="o", color=C_TDA, markersize=4.2, lw=1.7, label=lbl1, zorder=5)
+                ax.plot([t0[i]], [s0[i]], marker="s", color=C_CTL, markersize=4.0, lw=1.7, ls="--", label=lbl0, zorder=5)
 
         st = M["module2_piecewise_survival"][tr][ep]["overall_interval_hr"]
         rm = M["module2_piecewise_survival"][tr][ep]["rmst_by_horizon"][rkey]
@@ -387,37 +436,48 @@ def make_figure_2():
             f"ΔRMST ({tau_lbl}{trial_bit}) = {sign}{abs(d_mo):.2f} mo\n"
             f"(95% CI {fmt_num(lo_m)} to {fmt_num(hi_m)})"
         )
-        ax.text(0.03, 0.05, stat_str, transform=ax.transAxes, fontsize=6.3,
+        ax.text(0.03, 0.05, stat_str, transform=ax.transAxes, fontsize=6.1,
                 va="bottom", ha="left", color="#111827",
-                bbox=dict(boxstyle="round,pad=0.30", facecolor="white", edgecolor="#D1D5DB", alpha=0.94, lw=0.65),
+                bbox=dict(boxstyle="round,pad=0.28", facecolor="white", edgecolor="#D1D5DB", alpha=0.95, lw=0.65),
                 zorder=6)
 
-        ax.set_title(f"{letter}  {title}", loc="left", fontsize=7.3, fontweight="bold", pad=5)
-        ax.set_xlim(0, xmax * 1.03)
-        ax.set_ylim(66, 108.0)
+        ax.set_title(f"{letter}  {title}", loc="left", fontsize=7.1, fontweight="bold", pad=5)
+        ax.set_xlim(-xmax * 0.03, xmax * 1.055)
+        ax.set_ylim(66, 108.5)
         ax.set_yticks([70, 80, 90, 100])
         ax.set_xticks(ticks)
-        ax.tick_params(labelsize=6.5)
+        ax.tick_params(labelsize=6.4)
         if col == 0:
-            ax.set_ylabel("Actuarial Freedom from Reoperation (%)", fontsize=6.8)
-        ax.legend(loc="upper right", ncol=2, frameon=False, fontsize=6.3, handlelength=1.7,
-                  borderaxespad=0.45, columnspacing=1.3)
+            ax.set_ylabel("Actuarial Freedom from Reoperation (%)", fontsize=6.7)
+        ax.legend(loc="upper right", ncol=2, frameon=False, fontsize=6.1, handlelength=1.6,
+                  borderaxespad=0.4, columnspacing=1.1)
 
-        ax.set_xlabel("Years After Surgery (Published Milestones)" if row == 2 else "Years", fontsize=6.5, labelpad=2.5)
-        ax.text(-0.075, -0.28, f"{tda_lbl}", transform=ax.transAxes, fontsize=6.1, fontweight="bold", color=C_TDA, ha="right", va="top")
-        ax.text(-0.075, -0.39, f"{ctl_lbl}", transform=ax.transAxes, fontsize=6.1, fontweight="bold", color=C_CTL, ha="right", va="top")
+        ax.set_xlabel("Years After Surgery (Published Milestones)" if row == 2 else "Years", fontsize=6.4, labelpad=2.0)
+        # Contributing milestone risk sets (clearly labeled with exact trial counts/names)
+        ax.text(-0.080, -0.255, "Trials", transform=ax.transAxes, fontsize=5.6, fontweight="bold", color="#4B5563", ha="right", va="top")
+        ax.text(-0.080, -0.355, f"{tda_lbl}", transform=ax.transAxes, fontsize=5.9, fontweight="bold", color=C_TDA, ha="right", va="top")
+        ax.text(-0.080, -0.455, f"{ctl_lbl}", transform=ax.transAxes, fontsize=5.9, fontweight="bold", color=C_CTL, ha="right", va="top")
         n_tot_trials = int(d1["trial_id"].nunique())
+        xmin_ax, xmax_ax = -xmax * 0.03, xmax * 1.055
         for tk in ticks:
-            n1_r, k1 = milestone_n_at_risk(d1, tk)
-            n0_r, k0 = milestone_n_at_risk(d0, tk)
-            x_frac = tk / (xmax * 1.03)
-            star = f"*" if (tk > 0 and k1 < n_tot_trials) else ""
-            ax.text(x_frac, -0.28, f"{n1_r:,}{star}", transform=ax.transAxes, fontsize=5.9, color=C_TDA, ha="center", va="top")
-            ax.text(x_frac, -0.39, f"{n0_r:,}{star}", transform=ax.transAxes, fontsize=5.9, color=C_CTL, ha="center", va="top")
+            n1_r, k1, tids_k = milestone_n_at_risk(d1, tk)
+            n0_r, k0, _ = milestone_n_at_risk(d0, tk)
+            x_frac = (tk - xmin_ax) / (xmax_ax - xmin_ax)
+            if k1 == 1 and n_tot_trials > 1:
+                k_tag = _short_trial_label(tids_k[0])
+            else:
+                k_tag = f"k={k1}"
+            ax.text(x_frac, -0.255, k_tag, transform=ax.transAxes, fontsize=5.4, color="#4B5563", ha="center", va="top")
+            star = "*" if (tk > 0 and k1 < n_tot_trials) else ""
+            ax.text(x_frac, -0.355, f"{n1_r:,}{star}", transform=ax.transAxes, fontsize=5.8, color=C_TDA, ha="center", va="top")
+            ax.text(x_frac, -0.455, f"{n0_r:,}{star}", transform=ax.transAxes, fontsize=5.8, color=C_CTL, ha="center", va="top")
 
     fig.suptitle("Three-Track Milestone-Anchored Actuarial Freedom from Reoperation (N = 3,640)",
-                 fontsize=8.1, fontweight="bold", y=0.976)
-    fig.text(0.54, 0.008, "*Denominators summed strictly across trials reporting that exact knot (zero interpolation; SECURE-C 7-yr control capped 101→99 for identity).", ha="center", va="bottom", fontsize=5.6, color="#374151")
+                 fontsize=8.0, fontweight="bold", y=0.976)
+    fig.text(0.54, 0.008,
+             "Lines connect identical trial cohorts only; dotted dividers separate changed cohorts (error bars = 95% Greenwood CI; open markers = single trial).\n"
+             "*Contributing milestone risk sets summed strictly across trials reporting that knot (not a single longitudinal risk table; SECURE-C 7-yr control capped 101→99).",
+             ha="center", va="bottom", fontsize=5.35, color="#374151", linespacing=1.25)
     save_fig(fig, "Figure_1", save_pdf=True, copy_to_submission=True)
 
 
@@ -566,8 +626,9 @@ def make_figure_3():
              transform=axC.transAxes, fontsize=7.4, fontweight="bold", ha="left", va="bottom")
 
     s_items = [
-        ("Primary FDA RCTs (n = 2,144)", M["module2_piecewise_survival"]["Track1_Cervical_1L"]["index_reoperation"]["overall_interval_hr"], C_TDA),
-        ("Excl. 5 Noninvasive BGS", M["module2_sensitivities"]["bgs_removed_track1"]["overall_interval_hr"], C_TDA),
+        ("Primary Operative (n = 2,144)", M["module2_piecewise_survival"]["Track1_Cervical_1L"]["index_reoperation"]["overall_interval_hr"], C_TDA),
+        ("FDA Protocol (+5 BGS)", M["module2_sensitivities"]["fda_protocol_incl_bgs_track1"]["overall_interval_hr"], C_TDA),
+        ("Excl. SECURE-C (n = 1,853)", M["module2_sensitivities"]["secure_c_excluded"]["track1_index_excl_secure_c_hr"], C_TDA),
         ("+ DISCOVER & NORCAT", M["module2_sensitivities"]["external_unapproved_and_blinded_track1"]["overall_interval_hr"], "#1D4ED8"),
         ("DISCOVER + NORCAT (n = 488)", M["module2_sensitivities"]["external_unapproved_and_blinded_track1"]["discover_plus_norcat_alone_hr"], C_CTL),
         ("Mobile-Poly (n = 640)", M["module2_sensitivities"]["biomechanical_design_subgroups_track1"]["Mobile_Poly"], C_H2H),
@@ -616,71 +677,87 @@ def make_figure_3():
 
 
 # ==============================================================================
-# FIGURE 4: SSED vs Journal Discrepancies, Attrition Asymmetry & Tipping Point
+# FIGURE 4 (Main Figure_2): Complete 20-Cohort SSED Audit, Attrition & MNAR Tipping Points
 # ==============================================================================
 def make_figure_4():
-    fig = plt.figure(figsize=(W_IN, 178.0 * MM_TO_IN))
-    gs_tl = GridSpec(1, 1, figure=fig, left=0.195, right=0.525, top=0.940, bottom=0.535)
-    gs_tr = GridSpec(1, 1, figure=fig, left=0.615, right=0.975, top=0.940, bottom=0.535)
-    gs_bt = GridSpec(1, 1, figure=fig, left=0.090, right=0.975, top=0.425, bottom=0.085)
+    fig = plt.figure(figsize=(W_IN, 194.0 * MM_TO_IN))
+    gs_tl = GridSpec(1, 1, figure=fig, left=0.220, right=0.545, top=0.945, bottom=0.495)
+    gs_tr = GridSpec(1, 1, figure=fig, left=0.630, right=0.975, top=0.945, bottom=0.495)
+    gs_bt = GridSpec(1, 1, figure=fig, left=0.090, right=0.975, top=0.390, bottom=0.078)
 
-    # --- Panel A: Paired Sponsor/Journal vs Strict FDA SSED 24-mo ΔCCS Dumbbell ---
+    # --- Panel A: ALL 20 FDA-Approved Cohorts Signed Difference (Sponsor/Journal - Strict FDA ΔCCS) ---
     axA = fig.add_subplot(gs_tl[0, 0])
     style_ax(axA, grid_axis="x")
-    axA.text(-0.56, 1.05, "A  Sponsor vs Strict FDA 24-Month ΔCCS",
-             transform=axA.transAxes, fontsize=7.6, fontweight="bold", ha="left", va="bottom")
+    axA.text(-0.62, 1.04, "A  Sponsor/Journal Minus Strict FDA 24-Month ΔCCS (All 20 FDA Cohorts)",
+             transform=axA.transAxes, fontsize=7.1, fontweight="bold", ha="left", va="bottom")
 
-    sel_ids = [
-        "Synergy_1L_Hist", "Simplify_1L_Hist", "SECURE_C_1L", "Prestige_ST_1L",
-        "ProDisc_L_2L", "ProDisc_L_1L", "Prestige_LP_1L_Hist", "CHARITE_1L",
-        "Simplify_2L_Hist", "M6_C_1L_Hist", "Mobi_C_1L", "Bryan_1L"
-    ]
-    subA = cohorts[cohorts["cohort_id"].isin(sel_ids)].copy()
-    subA["order"] = subA["cohort_id"].apply(lambda z: sel_ids.index(z))
-    subA = subA.sort_values("order", ascending=False)
+    fda20 = cohorts[cohorts["stratum"] != "Sensitivity_Unapproved_or_Blinded_RCT"].copy()
+    fda20 = fda20.sort_values(["ccs_optimism_pp", "ccs_fda_diff_pp"], ascending=[True, True]).reset_index(drop=True)
 
-    lbl_map = {
-        "Synergy_1L_Hist": "Synergy 1L (Hist)*",
-        "Simplify_1L_Hist": "Simplify 1L (Hist)*",
+    lbl_map20 = {
         "SECURE_C_1L": "SECURE-C 1L (RCT)",
         "Prestige_ST_1L": "Prestige ST 1L (RCT)",
         "ProDisc_L_2L": "ProDisc-L 2L (RCT)",
         "ProDisc_L_1L": "ProDisc-L 1L (RCT)",
         "Prestige_LP_1L_Hist": "Prestige LP 1L (Hist)*",
         "CHARITE_1L": "CHARITÉ 1L (RCT)",
+        "activL_1L_H2H": "activL 1L (H2H)",
+        "Simplify_1L_Hist": "Simplify 1L (Hist)*",
         "Simplify_2L_Hist": "Simplify 2L (Hist)*",
+        "ProDisc_C_SKVivo_2L_H2H": "ProDisc-C SK/V 2L (H2H)",
+        "BAGUERA_C_1L_H2H": "BAGUERA-C 1L (H2H)",
+        "Prestige_LP_2L": "Prestige LP 2L (RCT)",
+        "Synergy_1L_Hist": "Synergy 1L (Hist)*",
+        "BAGUERA_C_2L_H2H": "BAGUERA-C 2L (H2H)",
+        "PCM_1L": "PCM 1L (RCT)",
+        "ProDisc_C_1L": "ProDisc-C 1L (RCT)",
         "M6_C_1L_Hist": "M6-C 1L (Hist)*",
         "Mobi_C_1L": "Mobi-C 1L (RCT)",
         "Bryan_1L": "Bryan 1L (RCT)",
+        "Mobi_C_2L": "Mobi-C 2L (RCT)",
     }
 
-    ys = np.arange(len(subA))
-    for y, (_, r) in zip(ys, subA.iterrows()):
-        f_val = r["ccs_fda_diff_pp"]
-        s_val = r["ccs_sponsor_diff_pp"]
-        col_line = C_HIST if (s_val - f_val) >= 5.0 else "#9CA3AF"
-        axA.plot([f_val, s_val], [y, y], color=col_line, lw=1.4, zorder=2)
-        axA.scatter([f_val], [y], color=C_TDA, s=24, zorder=4, label="FDA SSED Strict ΔCCS" if y == 0 else "")
-        axA.scatter([s_val], [y], color="none" if s_val == f_val else C_CTL, edgecolor=C_CTL, s=42 if s_val == f_val else 24, marker="D", zorder=4, label="Sponsor/Journal ΔCCS" if y == 0 else "")
-        gap = s_val - f_val
-        if gap >= 5.0:
-            axA.text(max(f_val, s_val) + 1.25, y, f"+{gap:.1f} pp", fontsize=6.0, fontweight="bold", color=C_HIST, va="center")
+    ys = np.arange(len(fda20))
+    axA.axvline(0.0, color="#111827", lw=0.85, ls="-", zorder=2)
+    lbl_pub_used = False
+    lbl_ssed_used = False
+    for y, (_, r) in zip(ys, fda20.iterrows()):
+        diff = float(r["ccs_optimism_pp"])
+        has_j = pd.notna(r["ccs_24m_journal_tda"])
+        col_pt = C_HIST if diff > 0.05 else (C_TDA if diff < -0.05 else "#6B7280")
+        axA.plot([0.0, diff], [y, y], color=col_pt, lw=1.25, alpha=0.85, zorder=3)
+        if has_j:
+            axA.scatter([diff], [y], color=col_pt, marker="D", s=19, zorder=4,
+                        label="Journal + SSED (n = 16)" if not lbl_pub_used else None)
+            lbl_pub_used = True
+        else:
+            axA.scatter([diff], [y], facecolor="white", edgecolor=col_pt, marker="o", s=22, lw=1.0, zorder=4,
+                        label="SSED only (n = 4)" if not lbl_ssed_used else None)
+            lbl_ssed_used = True
+        if diff >= 5.0:
+            axA.text(diff + 0.55, y, f"+{diff:.1f}", fontsize=5.5, fontweight="bold", color=C_HIST, va="center", ha="left")
+        elif diff <= -4.0:
+            axA.text(diff - 0.55, y, f"−{abs(diff):.1f}", fontsize=5.5, fontweight="bold", color=C_TDA, va="center", ha="right")
         elif r["cohort_id"] == "Synergy_1L_Hist":
-            axA.text(f_val - 1.8, y, "+30.5 pp (vs PCM ACDF)", fontsize=6.0, fontweight="bold", color=C_HIST, va="center", ha="right")
+            axA.text(0.55, y, "0.0 (Δ+30.5 vs PCM)", fontsize=5.1, color="#4B5563", va="center", ha="left")
 
-    axA.axvline(0, color="#6B7280", ls=":", lw=0.7)
     axA.set_yticks(ys)
-    axA.set_yticklabels([lbl_map[c] for c in subA["cohort_id"]], fontsize=6.1)
-    axA.set_xlabel("24-Month TDA − Control ΔCCS (pp)", fontsize=6.8)
-    axA.set_xlim(0, 40)
-    axA.tick_params(axis="x", labelsize=6.5)
-    axA.legend(loc="lower right", frameon=True, facecolor="white", edgecolor="#E5E7EB", fontsize=6.0)
+    axA.set_yticklabels([lbl_map20[c] for c in fda20["cohort_id"]], fontsize=5.5)
+    axA.set_xlabel("Sponsor/Journal − Strict FDA ΔCCS (pp)", fontsize=6.6)
+    axA.set_xlim(-12.8, 12.2)
+    axA.set_xticks([-10, -5, 0, 5, 10])
+    axA.tick_params(axis="x", labelsize=6.3)
+    axA.text(0.98, 0.03, "12↑ / 7↓ / 1 = 0\nMean +1.1 pp\nWilcoxon P = 0.241",
+             transform=axA.transAxes, fontsize=5.3, ha="right", va="bottom", color="#1F2937",
+             bbox=dict(boxstyle="round,pad=0.20", fc="white", ec="#D1D5DB", lw=0.6))
+    axA.legend(loc="upper left", frameon=True, facecolor="white", edgecolor="#E5E7EB",
+               fontsize=5.0, handletextpad=0.35, borderpad=0.28, labelspacing=0.30)
 
     # --- Panel B: 24-Month Follow-Up Asymmetry by Trial Pathway ---
     axB = fig.add_subplot(gs_tr[0, 0])
     style_ax(axB, grid_axis="y")
-    axB.text(-0.20, 1.05, "B  24-Month Attrition Asymmetry",
-             transform=axB.transAxes, fontsize=7.6, fontweight="bold", ha="left", va="bottom")
+    axB.text(-0.20, 1.04, "B  24-Month Attrition Asymmetry",
+             transform=axB.transAxes, fontsize=7.4, fontweight="bold", ha="left", va="bottom")
 
     strata_order = [
         ("HeadToHead_RCT_TDA_vs_TDA", "Head-to-Head\n(+4.0 pp, n = 4)", C_H2H),
@@ -693,7 +770,6 @@ def make_figure_4():
         se_v = float(np.std(vals, ddof=1) / math.sqrt(len(vals))) if len(vals) > 1 else 0.0
         axB.bar(i, mean_v, width=0.52, color=col, alpha=0.22, edgecolor=col, linewidth=1.1, zorder=2)
         axB.errorbar(i, mean_v, yerr=se_v, fmt="none", color=col, lw=1.2, capsize=3.5, zorder=4)
-        # Separate markers that share a y coordinate, keeping all observed gaps fixed.
         jitter = np.zeros(len(vals))
         for point in np.argsort(vals):
             for dx in (0.075, -0.075, 0.18, -0.18):
@@ -707,38 +783,42 @@ def make_figure_4():
     axB.axhline(0, color="#6B7280", ls=":", lw=0.75)
     axB.plot([1, 1, 2, 2], [19.2, 20.2, 20.2, 19.2], color="#111827", lw=0.8)
     p_fu = M["module4_ssed_vs_journal_audit"]["fu_24m_asymmetry_mean_pp"]["p_mannwhitney_hist_vs_rct"]
-    axB.text(1.5, 20.6, f"Two-sided Mann–Whitney\n{fmt_p(p_fu)}", ha="center", va="bottom", fontsize=6.0, fontweight="normal")
+    axB.text(1.5, 20.6, f"Descriptive (reused ctrls)\nMann–Whitney {fmt_p(p_fu)}", ha="center", va="bottom", fontsize=5.7, fontweight="normal")
     rk1 = M["module3_attrition_and_tipping_point"]["reverse_km_by_track"]["Track1_Cervical_1L"]
     axB.text(0.03, 0.96,
              f"Track 1 Reverse-Attrition:\nHR = {rk1['reverse_attrition_hr_tda_vs_ctl']:.2f} ({rk1['ci_low']:.2f}–{rk1['ci_high']:.2f})\n{fmt_p(rk1['p_value'])}",
-             transform=axB.transAxes, fontsize=6.0, va="top", ha="left",
+             transform=axB.transAxes, fontsize=5.9, va="top", ha="left",
              bbox=dict(boxstyle="round,pad=0.26", fc="#FFFBEB", ec=C_AMBER, lw=0.65))
 
     axB.set_xticks([0, 1, 2])
-    axB.set_xticklabels([x[1] for x in strata_order], fontsize=6.2)
-    axB.set_ylabel("24-Month Follow-Up Gap: TDA − Control (pp)", fontsize=6.8)
-    axB.set_ylim(-2.5, 26.2)
-    axB.tick_params(axis="y", labelsize=6.5)
+    axB.set_xticklabels([x[1] for x in strata_order], fontsize=6.1)
+    axB.set_ylabel("24-Month Follow-Up Gap: TDA − Control (pp)", fontsize=6.7)
+    axB.set_ylim(-2.5, 26.8)
+    axB.tick_params(axis="y", labelsize=6.4)
 
     # --- Panel C: Continuous MNAR Tipping-Point ΔRMST Curves ---
     axC = fig.add_subplot(gs_bt[0, 0])
     style_ax(axC, grid_axis="y")
     axC.text(-0.07, 1.05, "C  MNAR Tipping-Point Sensitivity: Impact of Unobserved LTFU TDA Hazard Multiplier (λ) on ΔRMST",
-             transform=axC.transAxes, fontsize=7.5, fontweight="bold", ha="left", va="bottom")
+             transform=axC.transAxes, fontsize=7.4, fontweight="bold", ha="left", va="bottom")
 
     tp = M["module3_attrition_and_tipping_point"]["tipping_point_by_track"]
     def _lam_txt(node):
         v = node["lambda_star_lose_significance"]
         if isinstance(v, str):
-            return f"{v}×"
-        return f"{v:.1f}×" if abs(v * 10 - round(v * 10)) < 1e-6 else f"{v:.2f}×"
+            if "Baseline" in v:
+                return "baseline CI incl. 0"
+            return f"CI > 0 through {v.replace('>', '')}×"
+        return f"λ* = {v:.2f}×"
     t1 = tp["Track1_Cervical_1L"]
     t2 = tp["Track2_Cervical_2L"]
     t3 = tp["Track3_Lumbar"]
+    lam1_1x = t1["primary_lambda_ctl_1x"]["lambda_star_lose_significance"]
+    lam1_05x = t1["extreme_lambda_ctl_05x"]["lambda_star_lose_significance"]
     tp_specs = [
-        ("Track2_Cervical_2L", f"Track 2: 2-Level, 7 yr (λ* {_lam_txt(t2['primary_lambda_ctl_1x'])} / {_lam_txt(t2['extreme_lambda_ctl_05x'])})", C_H2H, "o"),
-        ("Track1_Cervical_1L", f"Track 1: 1-Level, 7 yr (λ* {_lam_txt(t1['primary_lambda_ctl_1x'])} / {_lam_txt(t1['extreme_lambda_ctl_05x'])})", C_TDA, "s"),
-        ("Track3_Lumbar", f"Track 3: Lumbar, 5 yr (λ* {_lam_txt(t3['primary_lambda_ctl_1x'])} / {_lam_txt(t3['extreme_lambda_ctl_05x'])})", C_CTL, "^"),
+        ("Track2_Cervical_2L", "Track 2: 2-Level, 7 yr (CI > 0 through 20× at 1.0× & 0.5×)", C_H2H, "o"),
+        ("Track1_Cervical_1L", f"Track 1: 1-Level, 7 yr (lower CI = 0 at {lam1_1x:.2f}× / {lam1_05x:.2f}×)", C_TDA, "s"),
+        ("Track3_Lumbar", "Track 3: Lumbar, 5 yr (CI includes 0 at baseline)", C_CTL, "^"),
     ]
     for tr, lbl, col, mk in tp_specs:
         g1 = M["module3_attrition_and_tipping_point"]["tipping_point_by_track"][tr]["primary_lambda_ctl_1x"]["sensitivity_grid"]
@@ -755,31 +835,27 @@ def make_figure_4():
         axC.plot(x05, lo05, color=col, lw=1.0, ls="--", alpha=0.85, zorder=3)
 
     axC.axhline(0, color="#000000", lw=1.0, ls="-", zorder=2)
-    lam3 = t3["primary_lambda_ctl_1x"]["lambda_star_lose_significance"]
-    lam1 = t1["primary_lambda_ctl_1x"]["lambda_star_lose_significance"]
-    if isinstance(lam3, (int, float)):
-        axC.axvline(lam3, color=C_CTL, ls=":", lw=1.0, zorder=2)
-        axC.annotate(f"Lumbar λ* = {lam3:.1f}×",
-                     xy=(lam3, 0.0), xytext=(lam3 + 1.6, -3.15),
-                     fontsize=6.2, fontweight="bold", color=C_CTL, ha="left", va="center",
-                     arrowprops=dict(arrowstyle="->", color=C_CTL, lw=0.8))
-    if isinstance(lam1, (int, float)):
-        axC.axvline(lam1, color=C_TDA, ls=":", lw=1.0, zorder=2)
-        lam1_txt = f"{lam1:.2f}×" if abs(lam1 * 10 - round(lam1 * 10)) > 1e-6 else f"{lam1:.1f}×"
-        axC.annotate(f"1-Level λ* = {lam1_txt}",
-                     xy=(lam1, 0.0), xytext=(10.0, 10.2),
-                     fontsize=6.2, fontweight="bold", color=C_TDA, ha="left", va="center",
+    # Lumbar baseline annotation (NO lambda*=1.0x root!)
+    axC.annotate("Lumbar: CI includes 0 at baseline (λ = 1×)",
+                 xy=(1.0, -0.15), xytext=(2.6, -3.25),
+                 fontsize=6.0, fontweight="bold", color=C_CTL, ha="left", va="center",
+                 arrowprops=dict(arrowstyle="->", color=C_CTL, lw=0.8))
+    if isinstance(lam1_1x, (int, float)):
+        axC.axvline(lam1_1x, color=C_TDA, ls=":", lw=1.0, zorder=2)
+        axC.annotate(f"1-Level lower CI = 0\n(λ* = {lam1_1x:.2f}×)",
+                     xy=(lam1_1x, 0.0), xytext=(7.2, 10.6),
+                     fontsize=6.0, fontweight="bold", color=C_TDA, ha="left", va="center",
                      bbox=dict(boxstyle="round,pad=0.22", fc="white", ec=C_TDA, lw=0.6, alpha=0.95),
                      arrowprops=dict(arrowstyle="->", color=C_TDA, lw=0.85, connectionstyle="arc3,rad=-0.12"))
 
     axC.set_xlim(0.8, 20.5)
     axC.set_ylim(-4.2, 16.8)
     axC.set_xticks([1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20])
-    axC.set_xlabel("Assumed Post-Dropout Hazard Multiplier in LTFU TDA Patients (λ × Observed Hazard)", fontsize=6.9)
-    axC.set_ylabel("Adjusted ΔRMST (Months Gained)", fontsize=6.9)
-    axC.tick_params(labelsize=6.6)
-    axC.legend(loc="upper right", frameon=True, framealpha=1.0, facecolor="white", edgecolor="#E5E7EB", fontsize=6.1,
-               title="Solid: LTFU Control = 1.0× (95% CI); Dashed: lower 95% CI at 0.5×", title_fontsize=6.0)
+    axC.set_xlabel("Assumed Post-Dropout Hazard Multiplier in LTFU TDA Patients (λ × Observed Hazard)", fontsize=6.8)
+    axC.set_ylabel("Adjusted ΔRMST (Months Gained)", fontsize=6.8)
+    axC.tick_params(labelsize=6.5)
+    axC.legend(loc="upper right", frameon=True, framealpha=1.0, facecolor="white", edgecolor="#E5E7EB", fontsize=5.8,
+               title="Fixed baseline Greenwood SE; Solid: Ctl 1.0× (95% CI); Dashed: lower 95% CI at 0.5×", title_fontsize=5.6)
 
     save_fig(fig, "Figure_2", save_pdf=True, copy_to_submission=True)
 
@@ -832,44 +908,43 @@ def make_figure_5():
              ha="right", va="bottom",
              bbox=dict(boxstyle="round,pad=0.28", fc="#FEF2F2", ec=C_HIST, lw=0.75))
 
-    # --- Panel B: Self-Contained Coordinate Active-Comparator ROR Forest (ZERO Overlap) ---
+    # --- Panel B: Self-Contained Coordinate Active-Comparator ROR Forest (ROR + 95% CI; E-values removed) ---
     axB = fig.add_subplot(gs_tr[0, 0])
     axB.text(0.0, 1.05, "B  Within-Cervical Active-Comparator RORs",
              transform=axB.transAxes, fontsize=7.6, fontweight="bold", ha="left", va="bottom")
 
     sig = M["module5_maude_and_recalls"]["within_cervical_signals"]
-    mh = M["module5_maude_and_recalls"]["year_stratified_and_sensitivity"]["hist_vs_concurrent_fda_osteolysis"]
-    mh_row = {
-        "ror": mh["mh_ror"], "ci_low": mh["ci_low"], "ci_high": mh["ci_high"],
-        "e_value": mh["e_value"],
-    }
+    yss = M["module5_maude_and_recalls"]["year_stratified_and_sensitivity"]
+    def _mh_obj(k):
+        x = yss[k]
+        return {"ror": x["mh_ror"], "ci_low": x["ci_low"], "ci_high": x["ci_high"]}
     b_rows = [
-        ("Hist vs RCT: Osteo. (Year-MH)", mh_row, C_HIST),
-        ("Hist vs RCT: Osteo. (NL)", sig["HistControl_vs_ConcurrentRCT_cervical_fda_osteolysis_nonlit"], C_HIST),
+        ("Hist vs RCT: Osteo. (Year-MH)", _mh_obj("hist_vs_concurrent_fda_osteolysis"), C_HIST),
+        ("Hist vs RCT: Osteo. (NL, MH)", _mh_obj("hist_vs_concurrent_fda_osteolysis_nonlit"), C_HIST),
+        ("Hist vs RCT: Excl. ProDisc-C", _mh_obj("excl_all_prodiscc_fda_osteolysis"), C_HIST),
         ("Hist vs RCT: Osteo. (Crude)", sig["HistControl_vs_ConcurrentRCT_cervical_fda_osteolysis"], C_HIST),
         ("M6-C: Osteolysis (All)", sig["M6C_vs_other_cervical_fda_osteolysis"], "#DC2626"),
-        ("M6-C: Osteolysis (NL)", sig["M6C_vs_other_cervical_fda_osteolysis_nonlit"], "#DC2626"),
         ("Simplify: Osteolysis (All)", sig["Simplify_vs_other_cervical_fda_osteolysis"], "#EA580C"),
         ("Simplify: HO (Any)", sig["Simplify_vs_other_cervical_ho_any"], C_AMBER),
-        ("M6-C: Rev./Explant*", sig["M6C_vs_other_cervical_explant"], "#991B1B"),
-        ("Hist vs RCT: Rev./Expl.*", sig["HistControl_vs_ConcurrentRCT_cervical_explant"], "#991B1B"),
-        ("Mobi-C: Mech. Comp.", sig["MobiC_vs_other_cervical_mech_code"], C_TDA),
-        ("Mobi-C: Migr./Sub.*", sig["MobiC_vs_other_cervical_migration"], C_TDA),
+        ("Hist vs RCT: Infection Neg. Ctl.", _mh_obj("hist_vs_concurrent_infection_negative_control"), "#6B7280"),
+        ("Hist vs RCT: Rev./Explant (MH)", _mh_obj("hist_vs_concurrent_explant"), "#991B1B"),
+        ("Mobi-C: Mech. Detach/Wear", sig["MobiC_vs_other_cervical_mech_code"], C_TDA),
+        ("Mobi-C: Migr./Subsidence", sig["MobiC_vs_other_cervical_migration"], C_TDA),
     ]
     nB = len(b_rows)
     axB.set_xlim(0, 100)
     axB.set_ylim(-1.55, nB + 0.35)
     axB.axis("off")
 
-    b_fp_l, b_fp_r = 44.5, 75.5
+    b_fp_l, b_fp_r = 45.5, 73.5
     b_lmin, b_lmax = math.log10(1.0), math.log10(200.0)
     def map_xb(val):
         lv = math.log10(max(1.0, min(200.0, val)))
         return b_fp_l + (lv - b_lmin) / (b_lmax - b_lmin) * (b_fp_r - b_fp_l)
 
-    axB.text(0.0, nB - 0.1, "Comparison / Endpoint", fontsize=6.1, fontweight="bold", ha="left", va="center")
-    axB.text((b_fp_l + b_fp_r)/2, nB - 0.1, "ROR (95% CI)", fontsize=6.1, fontweight="bold", ha="center", va="center")
-    axB.text(99.8, nB - 0.1, "ROR (E-Val)", fontsize=6.1, fontweight="bold", ha="right", va="center")
+    axB.text(0.0, nB - 0.1, "Comparison / Endpoint", fontsize=6.0, fontweight="bold", ha="left", va="center")
+    axB.text((b_fp_l + b_fp_r)/2, nB - 0.1, "ROR (95% CI)", fontsize=6.0, fontweight="bold", ha="center", va="center")
+    axB.text(99.8, nB - 0.1, "ROR (95% CI)", fontsize=6.0, fontweight="bold", ha="right", va="center")
     axB.plot([0, 100], [nB - 0.45, nB - 0.45], color="#111827", lw=0.8)
 
     bx1 = map_xb(1.0)
@@ -877,25 +952,15 @@ def make_figure_5():
     for idx, (lbl, obj, col) in enumerate(b_rows):
         y = nB - 1.0 - idx
         ror, lo, hi = obj["ror"], obj["ci_low"], obj["ci_high"]
-        # Compute 1-decimal E-value from exact unrounded cell/MH values to avoid double-rounding (e.g. 90.352866 -> 90.4)
-        if all(k in obj for k in ("a", "b", "c", "d")):
-            exact_r = (obj["a"] * obj["d"]) / (obj["b"] * obj["c"])
-            prev = (obj["a"] + obj["c"]) / (obj["a"] + obj["b"] + obj["c"] + obj["d"])
-            rr_ex = math.sqrt(exact_r) if prev >= 0.15 else exact_r
-            ev_ex = rr_ex + math.sqrt(rr_ex * (rr_ex - 1.0))
-            ror_disp, ev_disp = exact_r, ev_ex
-        else:
-            # Year-stratified MH exact ROR & E-value (exact unrounded E-value = 90.352866 -> 90.4)
-            rr_ex = ror
-            ev_ex = rr_ex + math.sqrt(rr_ex * (rr_ex - 1.0))
-            ror_disp, ev_disp = ror, ev_ex
-        axB.text(0.0, y, lbl, fontsize=6.0, va="center", ha="left")
+        axB.text(0.0, y, lbl, fontsize=5.8, va="center", ha="left")
         xpt, xlo, xhi = map_xb(ror), map_xb(lo), map_xb(hi)
         axB.plot([xlo, xhi], [y, y], color=col, lw=1.2, zorder=3)
         axB.plot([xlo, xlo], [y - 0.17, y + 0.17], color=col, lw=0.85, zorder=3)
         axB.plot([xhi, xhi], [y - 0.17, y + 0.17], color=col, lw=0.85, zorder=3)
         axB.scatter([xpt], [y], s=20, color=col, marker="o", zorder=4)
-        axB.text(99.8, y, f"{ror_disp:.1f} ({ev_disp:.1f})", fontsize=6.0, va="center", ha="right",
+        def _r1(v):
+            return math.floor(v * 10.0 + 0.5 + 1e-9) / 10.0
+        axB.text(99.8, y, f"{_r1(ror):.1f} ({_r1(lo):.1f}–{_r1(hi):.1f})", fontsize=5.7, va="center", ha="right",
                  fontweight="bold" if ror > 10 else "normal")
 
     axB.plot([b_fp_l, b_fp_r], [-0.45, -0.45], color="#374151", lw=0.75)

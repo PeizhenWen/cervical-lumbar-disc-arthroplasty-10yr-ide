@@ -2,7 +2,7 @@
   "r_version": "R version 4.5.3 (2026-03-11)",
   "estimator_framework": "milestone_anchored_interval_censored_poisson_and_cloglog",
   "parity_summary": {
-    "n_metrics_compared": 64,
+    "n_metrics_compared": 66,
     "max_abs_diff_poisson_hr": 0,
     "max_abs_diff_cloglog_hr": 0,
     "max_abs_diff_rmst_mo": 0,
@@ -12,7 +12,7 @@
     "all_parity_passed": true
   },
   "period_interaction_lrt": {
-    "Track1_index": 0.45046,
+    "Track1_index": 0.325466,
     "Track1_adjacent": 0.110063,
     "Track2_index": 0.935325,
     "Track2_adjacent": 0.974183,
@@ -23,37 +23,37 @@
       "index_reoperation": {
         "overall_interval_hr": {
           "events_tda": 54,
-          "events_ctl": 109,
-          "hr": 0.4003,
-          "ci_low": 0.2885,
-          "ci_high": 0.5555,
-          "p_value": 4.335532e-08,
-          "cloglog_hr": 0.4002,
-          "period_interaction_p": 0.45046,
-          "loglik": -50.770731
+          "events_ctl": 104,
+          "hr": 0.419,
+          "ci_low": 0.3011,
+          "ci_high": 0.5829,
+          "p_value": 2.437271e-07,
+          "cloglog_hr": 0.4188,
+          "period_interaction_p": 0.325466,
+          "loglik": -50.798116
         },
         "piecewise": {
           "0-2 yr": {
             "events_tda": 33,
-            "events_ctl": 63,
-            "hr": 0.4447,
-            "ci_low": 0.2914,
-            "ci_high": 0.6787,
-            "p_value": 0.000172,
-            "cloglog_hr": 0.4446,
+            "events_ctl": 58,
+            "hr": 0.4824,
+            "ci_low": 0.3141,
+            "ci_high": 0.7409,
+            "p_value": 0.000869,
+            "cloglog_hr": 0.4823,
             "period_interaction_p": "NA",
-            "loglik": -25.540979
+            "loglik": -25.380229
           },
           "2-7 yr": {
             "events_tda": 21,
             "events_ctl": 46,
-            "hr": 0.344,
-            "ci_low": 0.2048,
-            "ci_high": 0.5778,
-            "p_value": 5.5e-05,
-            "cloglog_hr": 0.3439,
+            "hr": 0.3446,
+            "ci_low": 0.2052,
+            "ci_high": 0.5789,
+            "p_value": 0.000057,
+            "cloglog_hr": 0.3445,
             "period_interaction_p": "NA",
-            "loglik": -24.945004
+            "loglik": -24.93446
           },
           "2-5 yr": {
             "events_tda": 8,
@@ -81,13 +81,13 @@
         "rmst_by_horizon": {
           "2yr": {
             "n_trials": 6,
-            "delta_rmst_mo": 0.41,
-            "ci_low_mo": 0.18,
-            "ci_high_mo": 0.64,
-            "bound_low_mo": -0.73,
-            "bound_high_mo": 1.63,
-            "se_yr": 0.00966,
-            "p_value": 0.000379
+            "delta_rmst_mo": 0.36,
+            "ci_low_mo": 0.14,
+            "ci_high_mo": 0.59,
+            "bound_low_mo": -0.74,
+            "bound_high_mo": 1.53,
+            "se_yr": 0.00948,
+            "p_value": 0.001396
           },
           "5yr": {
             "n_trials": 3,
@@ -101,13 +101,13 @@
           },
           "7yr": {
             "n_trials": 5,
-            "delta_rmst_mo": 4.58,
-            "ci_low_mo": 2.83,
-            "ci_high_mo": 6.33,
-            "bound_low_mo": 0.56,
-            "bound_high_mo": 8.9,
-            "se_yr": 0.07437,
-            "p_value": 2.840875e-07
+            "delta_rmst_mo": 4.07,
+            "ci_low_mo": 2.36,
+            "ci_high_mo": 5.77,
+            "bound_low_mo": 0.18,
+            "bound_high_mo": 8.23,
+            "se_yr": 0.07249,
+            "p_value": 2.950132e-06
           }
         }
       },
@@ -118,7 +118,7 @@
           "hr": 0.4608,
           "ci_low": 0.3144,
           "ci_high": 0.6753,
-          "p_value": 7.1e-05,
+          "p_value": 0.000071,
           "cloglog_hr": 0.4605,
           "period_interaction_p": 0.110063,
           "loglik": -37.868995
@@ -174,7 +174,7 @@
             "hr": 0.3539,
             "ci_low": 0.2125,
             "ci_high": 0.5896,
-            "p_value": 6.6e-05,
+            "p_value": 0.000066,
             "cloglog_hr": 0.3536,
             "period_interaction_p": "NA",
             "loglik": -21.006087
@@ -291,7 +291,7 @@
             "bound_low_mo": 2.59,
             "bound_high_mo": 9.81,
             "se_yr": 0.12213,
-            "p_value": 2.9e-05
+            "p_value": 0.000029
           },
           "10yr": {
             "n_trials": 1,
@@ -499,14 +499,14 @@
   "r_reverse_attrition": {
     "Track1_Cervical_1L": {
       "events_tda": 259,
-      "events_ctl": 257,
-      "hr": 0.7965,
-      "ci_low": 0.6698,
-      "ci_high": 0.9472,
-      "p_value": 0.010047,
+      "events_ctl": 262,
+      "hr": 0.7838,
+      "ci_low": 0.6597,
+      "ci_high": 0.9313,
+      "p_value": 0.005627,
       "cloglog_hr": "NA",
       "period_interaction_p": "NA",
-      "loglik": -71.838434
+      "loglik": -71.958984
     },
     "Track2_Cervical_2L": {
       "events_tda": 81,
@@ -533,19 +533,19 @@
   },
   "r_external_sensitivity": {
     "events_tda": 73,
-    "events_ctl": 120,
-    "hr": 0.5052,
-    "ci_low": 0.3772,
-    "ci_high": 0.6767,
-    "p_value": 4.659214e-06,
-    "cloglog_hr": 0.5051,
-    "period_interaction_p": 0.095022,
-    "loglik": -69.013223
+    "events_ctl": 115,
+    "hr": 0.5269,
+    "ci_low": 0.3924,
+    "ci_high": 0.7075,
+    "p_value": 0.00002,
+    "cloglog_hr": 0.5268,
+    "period_interaction_p": 0.058823,
+    "loglik": -68.637342
   },
   "r_design_interaction_lrt": {
-    "chi2": 0.5611,
-    "p_value": 0.755367,
-    "py_p_value": 0.755367
+    "chi2": 0.344,
+    "p_value": 0.84198,
+    "py_p_value": 0.84198
   },
   "r_maude_ror_crosscheck": {
     "HistControl_vs_ConcurrentRCT_cervical_fda_osteolysis": {
@@ -655,31 +655,45 @@
       "ci_high": 85.81,
       "n_strata": 11,
       "p_value": 6.391999e-78
+    },
+    "excl_prodiscc_skvivo_fda_osteolysis": {
+      "mh_ror": 40.25,
+      "ci_low": 20.78,
+      "ci_high": 77.94,
+      "n_strata": 11,
+      "p_value": 4.179099e-63
+    },
+    "excl_all_prodiscc_fda_osteolysis": {
+      "mh_ror": 36.05,
+      "ci_low": 18,
+      "ci_high": 72.23,
+      "n_strata": 11,
+      "p_value": 4.047958e-53
     }
   },
   "parity_table": [
     {
       "metric": "Track1_Cervical_1L::index_reoperation::overall_poisson_hr",
-      "r_val": 0.4003,
-      "py_val": 0.4003,
+      "r_val": 0.419,
+      "py_val": 0.419,
       "abs_diff": 0
     },
     {
       "metric": "Track1_Cervical_1L::index_reoperation::overall_cloglog_hr",
-      "r_val": 0.4002,
-      "py_val": 0.4002,
+      "r_val": 0.4188,
+      "py_val": 0.4188,
       "abs_diff": 0
     },
     {
       "metric": "Track1_Cervical_1L::index_reoperation::pw_poisson_hr::0-2 yr",
-      "r_val": 0.4447,
-      "py_val": 0.4447,
+      "r_val": 0.4824,
+      "py_val": 0.4824,
       "abs_diff": 0
     },
     {
       "metric": "Track1_Cervical_1L::index_reoperation::pw_poisson_hr::2-7 yr",
-      "r_val": 0.344,
-      "py_val": 0.344,
+      "r_val": 0.3446,
+      "py_val": 0.3446,
       "abs_diff": 0
     },
     {
@@ -696,8 +710,8 @@
     },
     {
       "metric": "Track1_Cervical_1L::index_reoperation::delta_rmst_mo::2yr",
-      "r_val": 0.41,
-      "py_val": 0.41,
+      "r_val": 0.36,
+      "py_val": 0.36,
       "abs_diff": 0
     },
     {
@@ -708,8 +722,8 @@
     },
     {
       "metric": "Track1_Cervical_1L::index_reoperation::delta_rmst_mo::7yr",
-      "r_val": 4.58,
-      "py_val": 4.58,
+      "r_val": 4.07,
+      "py_val": 4.07,
       "abs_diff": 0
     },
     {
@@ -942,8 +956,8 @@
     },
     {
       "metric": "Track1_Cervical_1L::reverse_attrition_hr",
-      "r_val": 0.7965,
-      "py_val": 0.7965,
+      "r_val": 0.7838,
+      "py_val": 0.7838,
       "abs_diff": 0
     },
     {
@@ -960,8 +974,8 @@
     },
     {
       "metric": "Track1_plus_DISCOVER_NORCAT::overall_poisson_hr",
-      "r_val": 0.5052,
-      "py_val": 0.5052,
+      "r_val": 0.5269,
+      "py_val": 0.5269,
       "abs_diff": 0
     },
     {
@@ -1040,6 +1054,18 @@
       "metric": "MAUDE_MH_ROR::leave_out_Synergy_fda_osteolysis",
       "r_val": 45.68,
       "py_val": 45.68,
+      "abs_diff": 0
+    },
+    {
+      "metric": "MAUDE_MH_ROR::excl_prodiscc_skvivo_fda_osteolysis",
+      "r_val": 40.25,
+      "py_val": 40.25,
+      "abs_diff": 0
+    },
+    {
+      "metric": "MAUDE_MH_ROR::excl_all_prodiscc_fda_osteolysis",
+      "r_val": 36.05,
+      "py_val": 36.05,
       "abs_diff": 0
     }
   ]
